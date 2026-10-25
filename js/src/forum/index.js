@@ -6,8 +6,9 @@ import IndexPage from 'flarum/forum/components/IndexPage';
 export const extend = [];
 
 const PAGE_SIZE = 50;
-const unreadRoute = () => app.route('index', { 'filter[unread]': '1', sort: 'latest' });
-const allDiscussionsRoute = () => app.route('index', { sort: 'latest' });
+const currentSort = () => app.search.state.params().sort || 'latest';
+const unreadRoute = () => app.route('index', { 'filter[unread]': '1', sort: currentSort() });
+const allDiscussionsRoute = () => app.route('index', { sort: currentSort() });
 const isUnreadIndex = () => (app.search.state.params().filter || {}).unread === '1';
 
 function discussionUnreadCount(attributes) {
@@ -49,6 +50,6 @@ app.initializers.add('prelude-22-flarum-unread-button', () => {
         app.search.state.clear();
         m.route.set(destination);
       },
-    }, count ? `Unread (${count})` : 'Unread'), 90);
+    }, count ? `Unread (${count})` : 'Unread'), -10);
   });
 });

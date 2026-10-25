@@ -4,8 +4,9 @@
   const patch = flarum.reg.get('core', 'common/extend').extend;
   const IndexPage = unwrap(flarum.reg.get('core', 'forum/components/IndexPage'));
   const PAGE_SIZE = 50;
-  const unreadRoute = () => app.route('index', { 'filter[unread]': '1', sort: 'latest' });
-const allDiscussionsRoute = () => app.route('index', { sort: 'latest' });
+  const currentSort = () => app.search.state.params().sort || 'latest';
+  const unreadRoute = () => app.route('index', { 'filter[unread]': '1', sort: currentSort() });
+  const allDiscussionsRoute = () => app.route('index', { sort: currentSort() });
   const isUnreadIndex = () => { const filter = app.search.state.params().filter || {}; return filter.unread === '1'; };
   function discussionUnreadCount(attributes) {
     const lastPostNumber = Number(attributes.lastPostNumber) || 0;
