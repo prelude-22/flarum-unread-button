@@ -3,11 +3,11 @@
 A small Flarum 2 extension that adds an **Unread** button next to the discussion sort control. For signed-in users, it:
 
 - works as a toggle: it adds or removes Flarum's native unread filter and preserves the currently selected discussion sort;
-- shows the current unread-post count;
+- shows the unread-post count for the 50 most recently active unread discussions (`Unread (N+)` when there are more);
 - never writes `is:unread` into global search;
 - stays hidden for guests.
 
-The count follows Flarum's own `Discussion.unreadCount()` calculation: `min(max(lastPostNumber - lastReadPostNumber, 0), commentCount)` across the current user's unread discussions.
+The count follows Flarum's own `Discussion.unreadCount()` calculation: `min(max(lastPostNumber - lastReadPostNumber, 0), commentCount)`. It costs one API request, made at most every 2 minutes and never in parallel. Earlier versions paged through every unread discussion, which meant hundreds of API requests per page view for long-time members of large forums.
 
 ## Compatibility
 
