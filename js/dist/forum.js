@@ -4,6 +4,7 @@
   const patch = flarum.reg.get('core', 'common/extend').extend;
   const IndexPage = unwrap(flarum.reg.get('core', 'forum/components/IndexPage'));
   const PAGE_SIZE = 50;
+  const REFRESH_MS = 120000;
   const currentSort = () => app.search.state.params().sort || 'latest';
   const unreadRoute = () => app.route('index', { 'filter[unread]': '1', sort: currentSort() });
   const allDiscussionsRoute = () => app.route('index', { sort: currentSort() });
@@ -15,18 +16,19 @@
     return Math.min(Math.max(0, lastPostNumber - lastReadPostNumber), commentCount);
   }
   function countUnreadPosts() {
+    // One request (latest PAGE_SIZE unread discussions), at most every 2 minutes, never in parallel.
+    // Paging through every unread discussion cost hundreds of API calls per visit on large forums.
     if (!app.session.user) return;
-    let offset = 0;
-    let count = 0;
-    const load = () => app.request({ method: 'GET', url: app.forum.attribute('apiUrl') + '/discussions?filter[unread]=1&sort=-lastPostedAt&page[limit]=' + PAGE_SIZE + '&page[offset]=' + offset }).then((response) => {
+    const now = Date.now();
+    if (app.cache.epimUnreadBusy || (app.cache.epimUnreadAt && now - app.cache.epimUnreadAt < REFRESH_MS)) return;
+    app.cache.epimUnreadBusy = true;
+    return app.request({ method: 'GET', url: app.forum.attribute('apiUrl') + '/discussions?filter[unread]=1&sort=-lastPostedAt&page[limit]=' + PAGE_SIZE }).then((response) => {
       const discussions = response.data || [];
-      count += discussions.reduce((total, discussion) => total + discussionUnreadCount(discussion.attributes), 0);
-      offset += discussions.length;
-      if (discussions.length === PAGE_SIZE && (!response.meta || !response.meta.total || offset < response.meta.total)) return load();
-      app.cache.epimUnreadPostCount = count;
+      app.cache.epimUnreadPostCount = discussions.reduce((total, discussion) => total + discussionUnreadCount(discussion.attributes), 0);
+      app.cache.epimUnreadMore = discussions.length === PAGE_SIZE;
+      app.cache.epimUnreadAt = Date.now();
       m.redraw();
-    });
-    return load().catch(() => {});
+    }).catch(() => {}).finally(() => { app.cache.epimUnreadBusy = false; });
   }
   // Required by Flarum 2's extension loader. Imperative UI registration follows.
   exports.extend = [];
@@ -41,7 +43,7 @@
       items.add('prelude-22-flarum-unread-button', m('a.Button', {
         href: isUnreadIndex() ? allDiscussionsRoute() : unreadRoute(), className: isUnreadIndex() ? 'active' : '',
         onclick(event) { event.preventDefault(); const destination = isUnreadIndex() ? allDiscussionsRoute() : unreadRoute(); app.search.state.clear(); m.route.set(destination); }
-      }, count ? 'Unread (' + count + ')' : 'Unread'), -10);
+      }, count ? 'Unread (' + count + (app.cache.epimUnreadMore ? '+' : '') + ')' : 'Unread'), -10);
     });
   });
 })(),module.exports=exports})();
